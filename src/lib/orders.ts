@@ -514,27 +514,51 @@ export function findOrderByCode(code: string) {
   return withExpirations((db) => find(db)[0] ?? null, find);
 }
 
-export function adminStats() {
-  return withExpirations((db) => {
-    const paid = db.orders.filter((o) => !["aguardando_pagamento", "cancelado"].includes(o.status));
-    const today = new Date().toDateString();
-    const isToday = (o: Order) => new Date(o.createdAt).toDateString() === today;
-    const revenue = paid.reduce((s, o) => s + o.total, 0);
+// A loja opera no horário de Brasília (UTC-3 fixo, sem horário de verão):
+// "2026-03-05T14:07" local, para agrupar por dia/hora sem depender do fuso do servidor.
+const spLocal = (iso: string | number) => new Date(new Date(iso).getTime() - 3 * 3600_000).toISOString().slice(0, 16);
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
 
-    // Faturamento dos últimos 7 dias
-    const days = Array.from({ length: 7 }, (_, i) => {
-      const d = new Date();
-      d.setHours(0, 0, 0, 0);
-      d.setDate(d.getDate() - (6 - i));
-      return d;
-    });
-    const daily = days.map((d) => ({
-      day: d.toISOString(),
-      total: paid.filter((o) => new Date(o.createdAt).toDateString() === d.toDateString()).reduce((s, o) => s + o.total, 0),
-    }));
+// Relatório de um período em dias YYYY-MM-DD (horário de Brasília): um atalho (hoje, últimos 7 dias,
+// mês atual) ou um intervalo [from, to]. Sem nada válido: mês atual.
+export function adminStats(range: { period?: string | null; from?: string | null; to?: string | null } = {}) {
+  const today = spLocal(Date.now()).slice(0, 10);
+  let from = `${today.slice(0, 7)}-01`;
+  let to = today;
+  if (range.period === "hoje") from = today;
+  else if (range.period === "semana") from = addDays(today, -6);
+  else if (range.period !== "mes" && range.from && range.to && DAY_RE.test(range.from) && DAY_RE.test(range.to))
+    [from, to] = range.from > range.to ? [range.to, range.from] : [range.from, range.to];
+
+  return withExpirations((db) => {
+    const inRange = db.orders
+      .map((o) => ({ o, at: spLocal(o.createdAt) }))
+      .filter(({ at }) => at.slice(0, 10) >= from && at.slice(0, 10) <= to);
+    const paid = inRange.filter(({ o }) => !["aguardando_pagamento", "cancelado"].includes(o.status));
+    const revenue = paid.reduce((s, { o }) => s + o.total, 0);
+
+    // Gráfico: por hora em um único dia, por dia até ~2 meses, por mês acima disso.
+    const span = (Date.parse(to) - Date.parse(from)) / 86400_000 + 1;
+    const granularity = span === 1 ? "hour" : span <= 62 ? "day" : "month";
+    const keyLen = { hour: 13, day: 10, month: 7 }[granularity];
+    const keys: string[] = [];
+    if (granularity === "hour") for (let h = 0; h < 24; h++) keys.push(`${from}T${String(h).padStart(2, "0")}`);
+    else if (granularity === "day") for (let d = from; d <= to; d = addDays(d, 1)) keys.push(d);
+    else
+      for (let m = from.slice(0, 7); m <= to.slice(0, 7); ) {
+        keys.push(m);
+        const [y, mo] = m.split("-").map(Number);
+        m = mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, "0")}`;
+      }
+    const totals = new Map(keys.map((k) => [k, 0]));
+    for (const { o, at } of paid) {
+      const k = at.slice(0, keyLen);
+      totals.set(k, (totals.get(k) ?? 0) + o.total);
+    }
 
     const top = new Map<string, { name: string; qty: number; total: number }>();
-    for (const o of paid)
+    for (const { o } of paid)
       for (const i of o.items) {
         const t = top.get(i.slug) ?? { name: i.name, qty: 0, total: 0 };
         t.qty += i.qty;
@@ -543,16 +567,19 @@ export function adminStats() {
       }
 
     return {
+      today,
+      from,
+      to,
       revenue,
       paidOrders: paid.length,
       ticket: paid.length ? revenue / paid.length : 0,
-      ordersToday: db.orders.filter(isToday).length,
-      revenueToday: paid.filter(isToday).reduce((s, o) => s + o.total, 0),
+      orders: inRange.length,
       awaitingPayment: db.orders.filter((o) => o.status === "aguardando_pagamento").length,
       toShip: db.orders.filter((o) => ["pago", "em_separacao"].includes(o.status)).length,
       customers: new Set([...db.customers.map((c) => c.phone), ...db.orders.flatMap((o) => (o.contact?.phone ? [o.contact.phone] : []))]).size,
       activeProducts: db.products.filter((p) => p.active).length,
-      daily,
+      granularity,
+      series: keys.map((key) => ({ key, total: totals.get(key)! })),
       topProducts: [...top.values()].sort((a, b) => b.qty - a.qty).slice(0, 5),
       recent: [...db.orders].sort(byNewest).slice(0, 6).map((o) => withCustomer(db, o)),
     };
