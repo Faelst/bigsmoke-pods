@@ -7,6 +7,7 @@ import { Plus, X } from "lucide-react";
 import { cart } from "@/lib/cart";
 import { brl } from "@/lib/format";
 import { firstAvailable, type Product } from "@/lib/products";
+import { DiscountTag, OldPrice } from "./Discount";
 import { FlavorPicker } from "./FlavorPicker";
 
 export function QuickAddSheet({ product, onClose }: { product: Product | null; onClose: () => void }) {
@@ -37,7 +38,11 @@ function Sheet({ product, onClose }: { product: Product; onClose: () => void }) 
           <div className="flex-1">
             <p className="text-xs uppercase tracking-widest text-leaf">{product.brand}</p>
             <h3 className="font-semibold leading-tight">{product.name}</h3>
-            <p className="mt-1 font-display text-lg text-brand">{brl(product.price)}</p>
+            <p className="mt-1 flex flex-wrap items-center gap-x-2">
+              <span className="font-display text-lg text-brand">{brl(product.price)}</span>
+              <OldPrice value={product.compareAt} className="text-sm" />
+              <DiscountTag price={product.price} compareAt={product.compareAt} />
+            </p>
           </div>
           <button onClick={onClose} aria-label="Fechar" className="grid size-9 place-items-center rounded-xl bg-surface-2">
             <X className="size-4" />

@@ -6,6 +6,7 @@ import { motion } from "motion/react";
 import { Flame, Plus, Sparkles, Wind } from "lucide-react";
 import { brl } from "@/lib/format";
 import type { Product } from "@/lib/products";
+import { DiscountTag, OldPrice } from "./Discount";
 
 export function ProductCard({ product, index, onAdd }: { product: Product; index: number; onAdd: (p: Product) => void }) {
   const soldOut = !product.flavors.some((f) => f.stock > 0);
@@ -30,6 +31,7 @@ export function ProductCard({ product, index, onAdd }: { product: Product; index
         {soldOut && (
           <span className="absolute inset-x-0 bottom-2 mx-auto w-fit rounded-full bg-black/80 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-white">Esgotado</span>
         )}
+        <DiscountTag price={product.price} compareAt={product.compareAt} className="absolute right-2 top-2 px-2.5! py-1! text-xs!" />
         <span className="absolute left-2 top-2 flex flex-col items-start gap-1">
           {product.bestseller && (
             <span className="inline-flex items-center gap-1 rounded-full bg-brand px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-black">
@@ -55,7 +57,10 @@ export function ProductCard({ product, index, onAdd }: { product: Product; index
           <Wind className="size-3.5" /> {product.puffs} puffs
         </span>
         <div className="mt-auto flex items-center justify-between pt-3">
-          <span className="font-display text-base text-brand sm:text-lg">{brl(product.price)}</span>
+          <span className="flex flex-col leading-tight">
+            <OldPrice value={product.compareAt} className="text-xs" />
+            <span className="font-display text-base text-brand sm:text-lg">{brl(product.price)}</span>
+          </span>
           <motion.button
             whileTap={{ scale: 0.85, rotate: 90 }}
             onClick={() => onAdd(product)}

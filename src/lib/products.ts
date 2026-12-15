@@ -1,4 +1,4 @@
-import type { Product } from "./types";
+import type { Product, ProductDiscount } from "./types";
 
 export type { Product };
 
@@ -86,3 +86,13 @@ export function filterProducts(products: Product[], query: string, brand?: strin
 export const firstAvailable = (p: Product) => (p.flavors.find((f) => f.stock > 0) ?? p.flavors[0])?.name ?? "";
 
 export const brandsOf = (products: Product[]) => [...new Set(products.map((p) => p.brand))].sort();
+
+// Preço "de" a partir do preço cobrado e do desconto cadastrado (undefined = sem desconto).
+export function compareAtPrice(price: number, discount?: ProductDiscount) {
+  if (!discount || !(discount.value > 0)) return undefined;
+  const original = discount.kind === "percent" ? price / (1 - discount.value / 100) : price + discount.value;
+  const rounded = Math.round(original * 100) / 100;
+  return Number.isFinite(rounded) && rounded > price ? rounded : undefined;
+}
+
+export const discountPercent = (price: number, compareAt: number) => Math.round((1 - price / compareAt) * 100);

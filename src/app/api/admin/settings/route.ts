@@ -12,7 +12,7 @@ export const PUT = withAdmin(async (req: Request) => {
   const team = parseTeamPhones(body.teamPhones);
   const errors = { ...hours.errors, ...social.errors, ...team.errors };
   if (Object.keys(errors).length) return Response.json({ errors }, { status: 400 });
-  return Response.json({ settings: await saveStoreSettings({ hours: hours.data, social: social.data, teamPhones: team.data }) });
+  return Response.json({ settings: await saveStoreSettings({ hours: hours.data, social: social.data, teamPhones: team.data, showDiscounts: body.showDiscounts === true }) });
 });
 
 // { closed: true } fecha agora até a próxima abertura; { closed: false } reabre.

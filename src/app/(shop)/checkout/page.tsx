@@ -19,6 +19,7 @@ import { refreshStoreInfo, useStoreInfo } from "@/lib/store-info";
 import { EMAIL_RE } from "@/lib/validation";
 import type { Address, Contact, CouponOffer, DeliveryQuote, Fulfillment, SubscriberBenefit } from "@/lib/types";
 import { AddressFields, EMPTY_ADDRESS, isAddressComplete } from "@/components/AddressFields";
+import { OldPrice } from "@/components/Discount";
 import { WhatsAppIcon } from "@/components/icons";
 import { CardForm, type CardFormHandle } from "./CardForm";
 
@@ -81,7 +82,7 @@ const isContactComplete = (c: Contact) =>
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { items, total, count } = useCart();
+  const { items, total, count, savings } = useCart();
   const { customer } = useSession();
   const { paymentFees, status: storeStatus } = useStoreInfo();
   const [fulfillment, setFulfillment] = useState<Fulfillment>("delivery");
@@ -394,10 +395,19 @@ export default function CheckoutPage() {
                   <p className="truncate font-medium">{i.qty}× {i.name}</p>
                   <p className="text-muted">{i.flavor}</p>
                 </div>
-                <span>{brl(i.price * i.qty)}</span>
+                <span className="flex flex-col items-end leading-tight">
+                  {i.compareAt && <OldPrice value={i.compareAt * i.qty} className="text-xs" />}
+                  <span>{brl(i.price * i.qty)}</span>
+                </span>
               </li>
             ))}
           </ul>
+          {savings > 0 && (
+            <p className="mt-3 flex items-center justify-between rounded-2xl bg-leaf/10 px-3 py-2 text-sm font-semibold text-leaf">
+              <span>Você está economizando</span>
+              <span>{brl(savings)}</span>
+            </p>
+          )}
           {perk.discount > 0 ? (
             <p className="mt-4 flex items-center gap-3 rounded-2xl border border-leaf/40 bg-leaf/5 p-3 text-sm">
               <Repeat className="size-5 shrink-0 text-leaf" />

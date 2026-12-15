@@ -74,7 +74,8 @@ export type SocialLinks = { whatsapp: string; instagram: string; tiktok: string 
 
 // closedUntil: loja fechada manualmente até esse instante (reabre sozinha).
 // teamPhones: WhatsApp da equipe (com 55): recebem o aviso de pedido pago e podem mandar /ras.
-export type StoreSettings = { hours: DayHours[]; social: SocialLinks; closedUntil?: string | null; teamPhones?: string[] };
+// showDiscounts: liga o preço "de/por" na loja (produtos com desconto cadastrado).
+export type StoreSettings = { hours: DayHours[]; social: SocialLinks; closedUntil?: string | null; teamPhones?: string[]; showDiscounts?: boolean };
 
 // Situação da loja agora; opensAt = próxima abertura (null se nunca abre).
 export type StoreStatus = { open: boolean; opensAt: string | null; manual?: boolean };
@@ -91,12 +92,18 @@ export type Admin = { id: string; name: string; email: string; passwordHash: str
 // vem descontado do que está reservado.
 export type Flavor = { name: string; stock: number; reserved?: number };
 
+// Desconto de vitrine: o preço cadastrado continua sendo o cobrado; o preço "de" é calculado
+// para cima a partir dele (percent: % sobre o preço "de"; fixed: R$ somados ao preço).
+export type ProductDiscount = { kind: "percent" | "fixed"; value: number };
+
 export type Product = {
   id: string;
   slug: string;
   name: string;
   brand: string;
   price: number;
+  discount?: ProductDiscount; // só no admin: a loja recebe compareAt já calculado
+  compareAt?: number; // preço "de", só na loja e só com a opção ligada em Loja
   puffs: string;
   capacity: string;
   description: string;

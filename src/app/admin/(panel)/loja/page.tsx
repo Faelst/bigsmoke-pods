@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Clock, Copy, Loader2, MessageCircle, Moon, Plus, Save, Send, Share2, Sun, Webhook, X } from "lucide-react";
+import { BadgePercent, Check, Clock, Copy, Loader2, MessageCircle, Moon, Plus, Save, Send, Share2, Sun, Webhook, X } from "lucide-react";
 import { adminFetch, useAdminData } from "@/lib/admin-client";
 import { formatPhone } from "@/lib/format";
 import { formatOpening, storeStatus, WEEKDAYS } from "@/lib/hours";
@@ -24,13 +24,14 @@ function StoreForm({ initial }: { initial: StoreSettings }) {
   const [social, setSocial] = useState<SocialLinks>(initial.social);
   // Na tela, sem o 55 (DDD + número), como nos outros campos de telefone.
   const [team, setTeam] = useState<string[]>((initial.teamPhones ?? []).map((p) => p.replace(/^55/, "")));
+  const [showDiscounts, setShowDiscounts] = useState(initial.showDiscounts === true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [closedUntil, setClosedUntil] = useState(initial.closedUntil ?? null);
   const [toggling, setToggling] = useState(false);
   const status = storeStatus(hours, new Date(), closedUntil);
-  const payload = JSON.stringify({ hours, social, teamPhones: team });
+  const payload = JSON.stringify({ hours, social, teamPhones: team, showDiscounts });
   const [savedPayload, setSavedPayload] = useState(payload);
   const dirty = payload !== savedPayload;
 
@@ -56,7 +57,7 @@ function StoreForm({ initial }: { initial: StoreSettings }) {
       setSocial(settings.social);
       const savedTeam = (settings.teamPhones ?? []).map((p) => p.replace(/^55/, ""));
       setTeam(savedTeam);
-      setSavedPayload(JSON.stringify({ hours, social: settings.social, teamPhones: savedTeam }));
+      setSavedPayload(JSON.stringify({ hours, social: settings.social, teamPhones: savedTeam, showDiscounts }));
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
     } catch (e) {
@@ -131,6 +132,19 @@ function StoreForm({ initial }: { initial: StoreSettings }) {
           <Field label="TikTok" hint="Opcional — deixe vazio para esconder" error={errors.tiktok}>
             <IconInput icon={<TikTokIcon className="size-5" />} value={social.tiktok} onChange={(tiktok) => setSocial({ ...social, tiktok })} />
           </Field>
+        </div>
+      </section>
+
+      <section className="card p-5 lg:col-span-2">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h2 className="flex items-center gap-2 font-semibold"><BadgePercent className="size-5 text-brand" /> Preço com desconto</h2>
+            <p className="mt-1 text-sm text-muted">
+              Ligado, os produtos com desconto cadastrado (em Produtos) mostram o preço &quot;de&quot; riscado e o selo de desconto na vitrine, no carrinho e no checkout.
+              O valor cobrado não muda: continua sendo o preço do produto.
+            </p>
+          </div>
+          <Toggle checked={showDiscounts} onChange={setShowDiscounts} label="Mostrar preço com desconto" />
         </div>
       </section>
 
