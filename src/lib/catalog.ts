@@ -1,9 +1,9 @@
 import "server-only";
 import { randomUUID } from "crypto";
-import { query, transaction } from "./db";
-import { normalize, slugify } from "./products";
+import { query, transaction, type Schema } from "./db";
+import { compareAtPrice, normalize, slugify } from "./products";
 import { forSale, reservedQty, withReserved } from "./stock";
-import type { Flavor, Product } from "./types";
+import type { Flavor, Product, ProductDiscount } from "./types";
 
 const inStock = (p: Product) => p.flavors.some((f) => f.stock > 0);
 
@@ -13,12 +13,19 @@ const totalStock = (p: Product) => p.flavors.reduce((s, f) => s + Math.max(0, f.
 const byShelf = (a: Product, b: Product) =>
   Number(inStock(b)) - Number(inStock(a)) || b.price - a.price || totalStock(b) - totalStock(a) || a.name.localeCompare(b.name, "pt-BR");
 
-// Na loja, o estoque de cada sabor já vem sem o que está reservado em PIX pendentes.
-export const listActiveProducts = () =>
-  query((db) => {
-    const reserved = reservedQty(db);
-    return db.products.filter((p) => p.active).map((p) => forSale(p, reserved)).sort(byShelf);
-  });
+// Na loja, o estoque de cada sabor já vem sem o que está reservado em PIX pendentes, e o preço
+// "de" (compareAt) só vem com a opção ligada em Loja.
+function shelf(db: Schema) {
+  const reserved = reservedQty(db);
+  const show = db.settings.showDiscounts === true;
+  return (p: Product): Product => {
+    const { discount, ...rest } = forSale(p, reserved);
+    const compareAt = show ? compareAtPrice(p.price, discount) : undefined;
+    return compareAt ? { ...rest, compareAt } : rest;
+  };
+}
+
+export const listActiveProducts = () => query((db) => db.products.filter((p) => p.active).map(shelf(db)).sort(byShelf));
 export const listAllProducts = () =>
   query((db) => {
     const reserved = reservedQty(db);
@@ -27,7 +34,7 @@ export const listAllProducts = () =>
 export const getActiveProduct = (slug: string) =>
   query((db) => {
     const p = db.products.find((x) => x.slug === slug && x.active);
-    return p ? forSale(p, reservedQty(db)) : null;
+    return p ? shelf(db)(p) : null;
   });
 
 export class ProductError extends Error {
@@ -61,12 +68,24 @@ export function parseProduct(body: unknown, partial = false) {
     if (!(price > 0)) errors.price = "Preço inválido";
     out.price = price;
   }
+  if (!partial || has("discount")) out.discount = parseDiscount(b.discount, errors);
   if (!partial || has("flavors")) out.flavors = parseFlavors(b.flavors, errors);
   for (const k of ["bestseller", "isNew"] as const) if (!partial || has(k)) out[k] = b[k] === true;
   if (!partial || has("active")) out.active = b.active === undefined ? true : Boolean(b.active);
   if (out.image && !/^\/(products|api\/uploads)\//.test(out.image)) errors.image = "Imagem inválida";
   if (Object.keys(errors).length) throw new ProductError(errors);
   return out;
+}
+
+// Desconto de vitrine: vazio ou zero = sem desconto.
+function parseDiscount(raw: unknown, errors: Record<string, string>): ProductDiscount | undefined {
+  const d = (raw ?? {}) as Record<string, unknown>;
+  const value = Math.round(Number(d.value) * 100) / 100;
+  if (!value) return undefined;
+  if (d.kind !== "percent" && d.kind !== "fixed") errors.discount = "Desconto inválido";
+  else if (d.kind === "percent" ? !(value > 0 && value <= 90) : !(value > 0 && value <= 10_000)) errors.discount = d.kind === "percent" ? "Use de 1 a 90%" : "Valor inválido";
+  else return { kind: d.kind, value };
+  return undefined;
 }
 
 // Sabores com a quantidade em estoque de cada um. Erros por linha: flavor{i}.

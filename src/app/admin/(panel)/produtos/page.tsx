@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ExternalLink, Flame, ImagePlus, Loader2, Pencil, Plus, Search, Sparkles, Trash2, X } from "lucide-react";
 import { adminFetch, useAdminData } from "@/lib/admin-client";
 import { brl } from "@/lib/format";
-import { filterProducts } from "@/lib/products";
+import { compareAtPrice, discountPercent, filterProducts } from "@/lib/products";
 import type { Product } from "@/lib/types";
 import { Field, PageTitle, Sheet, Toggle } from "@/components/admin/ui";
 
@@ -124,6 +124,8 @@ function ProductForm({ product, onSaved, onDeleted }: { product: Product | null;
     description: product?.description ?? "",
     image: product?.image ?? "",
     badge: product?.badge ?? "",
+    discountKind: product?.discount?.kind ?? "percent",
+    discountValue: product?.discount ? String(product.discount.value).replace(".", ",") : "",
     bestseller: product?.bestseller ?? false,
     isNew: product?.isNew ?? false,
     active: product?.active ?? true,
@@ -137,6 +139,8 @@ function ProductForm({ product, onSaved, onDeleted }: { product: Product | null;
   const [confirmDelete, setConfirmDelete] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const set = (k: keyof typeof v, value: string | boolean) => setV((s) => ({ ...s, [k]: value }));
+  const priceNumber = Number(v.price.replace(",", ".")) || 0;
+  const compareAt = priceNumber > 0 ? compareAtPrice(priceNumber, { kind: v.discountKind, value: Number(v.discountValue.replace(",", ".")) || 0 }) : undefined;
 
   async function upload(file: File) {
     setUploading(true);
@@ -156,7 +160,9 @@ function ProductForm({ product, onSaved, onDeleted }: { product: Product | null;
     e.preventDefault();
     setSaving(true);
     try {
-      const payload = { ...v, price: Number(v.price.replace(",", ".")), flavors: flavors.map(({ name, stock }) => ({ name, stock })) };
+      const { discountKind, discountValue, ...rest } = v;
+      const discount = { kind: discountKind, value: Number(discountValue.replace(",", ".")) || 0 };
+      const payload = { ...rest, discount, price: Number(v.price.replace(",", ".")), flavors: flavors.map(({ name, stock }) => ({ name, stock })) };
       const { product: saved } = await adminFetch<{ product: Product }>(product ? `/api/admin/products/${product.id}` : "/api/admin/products", {
         method: product ? "PATCH" : "POST",
         body: JSON.stringify(payload),
@@ -211,6 +217,23 @@ function ProductForm({ product, onSaved, onDeleted }: { product: Product | null;
           <input className="input" value={v.capacity} onChange={(e) => set("capacity", e.target.value)} placeholder="20 mL" />
         </Field>
       </div>
+      <Field
+        label="Desconto na vitrine (opcional)"
+        error={errors.discount}
+        hint={
+          compareAt
+            ? `Na loja: de ${brl(compareAt)} por ${brl(priceNumber)} (-${discountPercent(priceNumber, compareAt)}%). O cliente paga ${brl(priceNumber)}.`
+            : "O preço acima continua sendo o cobrado; o preço “de” é calculado a partir dele. Aparece só com a opção ligada em Loja."
+        }
+      >
+        <div className="grid grid-cols-[auto_1fr] gap-3">
+          <select className="input w-auto" aria-label="Tipo de desconto" value={v.discountKind} onChange={(e) => set("discountKind", e.target.value)}>
+            <option value="percent">%</option>
+            <option value="fixed">R$</option>
+          </select>
+          <input className="input" inputMode="decimal" value={v.discountValue} onChange={(e) => set("discountValue", e.target.value.replace(/[^\d.,]/g, ""))} placeholder={v.discountKind === "percent" ? "Ex.: 20" : "Ex.: 25,00"} />
+        </div>
+      </Field>
       <FlavorsField flavors={flavors} onChange={setFlavors} errors={errors} />
       <Field label="Descrição" error={errors.description}>
         <textarea className="input min-h-24" value={v.description} onChange={(e) => set("description", e.target.value)} />

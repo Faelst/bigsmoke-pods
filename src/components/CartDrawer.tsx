@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import { cart, useCart, useCartUI } from "@/lib/cart";
 import { brl } from "@/lib/format";
+import { OldPrice } from "./Discount";
 
 export function CartDrawer() {
   const { open, toast } = useCartUI();
@@ -89,7 +90,10 @@ export function CartDrawer() {
                             <p className="truncate font-semibold">{i.name}</p>
                             <p className="text-sm text-muted">{i.flavor}</p>
                             <div className="mt-auto flex items-center justify-between pt-2">
-                              <span className="font-semibold text-brand">{brl(i.price * i.qty)}</span>
+                              <span className="flex flex-col leading-tight">
+                                {i.compareAt && <OldPrice value={i.compareAt * i.qty} className="text-xs" />}
+                                <span className="font-semibold text-brand">{brl(i.price * i.qty)}</span>
+                              </span>
                               <div className="flex items-center gap-1 rounded-xl bg-bg p-1">
                                 <button
                                   onClick={() => cart.setQty(i.slug, i.flavor, i.qty - 1)}

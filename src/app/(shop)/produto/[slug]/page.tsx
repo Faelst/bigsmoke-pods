@@ -9,6 +9,7 @@ import { getActiveProduct, listActiveProducts } from "@/lib/catalog";
 import { brl } from "@/lib/format";
 import { maxInstallmentsFor } from "@/lib/payment-fees";
 import { getPaymentFees } from "@/lib/settings";
+import { DiscountTag, OldPrice } from "@/components/Discount";
 import { AddToCart } from "./AddToCart";
 
 export async function generateMetadata({ params }: PageProps<"/produto/[slug]">): Promise<Metadata> {
@@ -48,7 +49,16 @@ async function ProductContent({ params }: { params: PageProps<"/produto/[slug]">
         <div className="flex flex-col">
           <span className="text-xs font-semibold uppercase tracking-[0.2em] text-leaf">{product.brand}</span>
           <h1 className="mt-1 font-display text-3xl leading-tight md:text-4xl">{product.name}</h1>
-          <p className="mt-3 font-display text-3xl text-brand">{brl(product.price)}</p>
+          {product.compareAt && (
+            <p className="mt-3 flex items-center gap-2">
+              <OldPrice value={product.compareAt} className="text-lg" />
+              <DiscountTag price={product.price} compareAt={product.compareAt} className="px-2.5! py-1! text-xs!" />
+            </p>
+          )}
+          <p className={`${product.compareAt ? "mt-1" : "mt-3"} font-display text-3xl text-brand`}>{brl(product.price)}</p>
+          {product.compareAt && (
+            <p className="mt-1 text-sm font-semibold text-leaf">Você economiza {brl(product.compareAt - product.price)}</p>
+          )}
           {installments > 1 ? (
             <p className="mt-1 text-sm text-muted">ou em até {installments}x no cartão</p>
           ) : (
@@ -78,7 +88,10 @@ async function ProductContent({ params }: { params: PageProps<"/produto/[slug]">
             </div>
             <div className="p-3">
               <p className="line-clamp-1 text-sm font-semibold">{p.name}</p>
-              <p className="font-display text-brand">{brl(p.price)}</p>
+              <p className="flex flex-wrap items-baseline gap-x-2">
+                <span className="font-display text-brand">{brl(p.price)}</span>
+                <OldPrice value={p.compareAt} className="text-xs" />
+              </p>
             </div>
           </Link>
         ))}
